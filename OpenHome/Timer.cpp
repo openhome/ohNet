@@ -159,7 +159,10 @@ void TimerManager::Cancel(Timer& aTimer)
 
 void TimerManager::Run()
 {
+    TBool updateWatchdog = true;
+
     for (;;) {
+        updateWatchdog = true;
 
         /* Clear before reading the head so that any timer queued after this
            point leaves a pending signal behind and cannot be slept through. */
@@ -180,28 +183,7 @@ void TimerManager::Run()
         else if (delay > 0) {
             (void)iWake.TryWait((TUint)delay);
         }
-
-        // Watchdog bookkeeping...
-        const TUint now = Os::TimeInMs(iEnv.OsCtx());
-        if (iLastRunTimeMs > now) { // wrapped
-            iLastRunTimeMs = 0;
-            iCallbacksPerTick = 0;
-        }
-        else if (iLastRunTimeMs == now) {
-        }
-        else if (now - iLastRunTimeMs > kMaxTimerGranularityMs) {
-            iBusyStartTimeMs = now;
-            iCallbacksPerTick = 0;
-        }
-        if (iBusyStartTimeMs == 0 || iBusyStartTimeMs > now) { // Clock has wrapped.  Reset our busy counter for the sake of simplicity
-            iBusyStartTimeMs = now;
-        }
-        else if (now - iBusyStartTimeMs > kMaxBusyTimeMs) {
-            iCallbackList.Log();
-            ASSERTS();
-        }
-        iLastRunTimeMs = now;
-
+        
         // Fire timers...
         for (;;) {
             iLock.Wait();
@@ -210,6 +192,32 @@ void TimerManager::Run()
                 iLock.Signal();
                 break;
             }
+
+            // Only perform this if there is a timer to fire. Reset above at outerloop start
+            if (updateWatchdog) {
+                const TUint now = Os::TimeInMs(iEnv.OsCtx());
+                if (iLastRunTimeMs > now) { // wrapped
+                    iLastRunTimeMs = 0;
+                    iCallbacksPerTick = 0;
+                }
+                else if (iLastRunTimeMs == now) {
+                }
+                else if (now - iLastRunTimeMs > kMaxTimerGranularityMs) {
+                    iBusyStartTimeMs = now;
+                    iCallbacksPerTick = 0;
+                }
+                if (iBusyStartTimeMs == 0 || iBusyStartTimeMs > now) { // Clock has wrapped.  Reset our busy counter for the sake of simplicity
+                    iBusyStartTimeMs = now;
+                }
+                else if (now - iBusyStartTimeMs > kMaxBusyTimeMs) {
+                    iCallbackList.Log();
+                    ASSERTS();
+                }
+
+                iLastRunTimeMs = now;
+                updateWatchdog = false;
+            }
+
             RemoveLocked(*timer);
             iRunning = timer;
             iCancelDone.Clear();
