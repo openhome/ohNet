@@ -156,7 +156,7 @@ void CpiDeviceUpnp::InterruptXmlFetch()
         iXmlCheckLocation = NULL;
     }
     if (iXmlCheckRefresh != NULL) {
-        xmlFetchManager.Interrupt(*iXmlCheckLocation);
+        xmlFetchManager.Interrupt(*iXmlCheckRefresh);
         iXmlCheckRefresh = NULL;
     }
     iList = NULL;
