@@ -431,6 +431,7 @@ XmlFetch* XmlFetchManager::Fetch(const Brx& aAbsoluteUri, FunctorAsync& aFunctor
     fetch->iFunctor          = aFunctor;
     fetch->iSequenceNumber   = iCpStack.Env().SequenceNumber();
     fetch->iCheckContactable = false;
+    fetch->iInterrupted      = false;
     fetch->iLocation.Set(aAbsoluteUri);
     fetch->iError.Clear();
     EnqueueFetch(fetch);
@@ -443,6 +444,7 @@ XmlFetch* XmlFetchManager::CheckContactable(const Brx& aAbsoluteUri, FunctorAsyn
     fetch->iFunctor          = aFunctor;
     fetch->iSequenceNumber   = iCpStack.Env().SequenceNumber();
     fetch->iCheckContactable = true;
+    fetch->iInterrupted      = false;
     fetch->iLocation.Set(aAbsoluteUri);
     fetch->iError.Clear();
     EnqueueFetch(fetch);
