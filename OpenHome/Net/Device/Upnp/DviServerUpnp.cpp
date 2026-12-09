@@ -144,7 +144,7 @@ void HeaderCallback::Process(const Brx& aValue)
     Brn address = parser.Next(':');
     Brn port = parser.Next('/');
     try {
-        iEndpoint = OpenHome::Endpoint(Ascii::Uint(port), address);
+        iEndpoint = OpenHome::Endpoint(Ascii::Uint(port), address, eResolutionHintLikelyIPv4Address);
     }
     catch (AsciiError) {
         THROW(HttpError);
