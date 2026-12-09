@@ -744,14 +744,43 @@ void SocketTcpSession::Add(SocketTcpServer& aServer, const TChar* aName, TUint a
 void SocketTcpSession::Start()
 {
     LOG_TRACE(kNetwork, ">SocketTcpSession::Start()\n");
+
+    const TUint kMaxAcceptRetries  = 5;
+    const TUint kAcceptRetryWaitMs = 500;
+
+    TUint acceptRetries = 0;
+
     for (;;) {
         try {
             Open(iServer->Accept(iClientEndpoint));            // accept a connection for this session
         } catch (NetworkError&) { 
-            // server is being destoryed OR there was an underlying issue with the socket operations.
-            LOG_ERROR(kNetwork, "-SocketTcpSession::Start() Network Accept Exception\n");
-            break;
+            if  (iServer->IsInterrupted()) {
+                // server is shutting down, exit this session
+                break;
+            }
+
+            LOG_ERROR(kNetwork, "SocketTcpSession (%.*s)::Start() - transient failure from accept\n", PBUF(iThread->Name()));
+
+            if (acceptRetries > kMaxAcceptRetries) {
+                LOG_ERROR(kNetwork, "SocketTcpSession (%.*s)::Start() - Accept failed after %u retries. Session exiting.\n", PBUF(iThread->Name()), kMaxAcceptRetries);
+                break;
+            }
+
+            // Assume that errors from accept when not interrupted are transient
+            // Wait a short time before retrying in case error conditions apply for a short
+            // block of time (tcp sessions often run in fairly high priority threads)
+            // Give up after a fixed number of attempts
+
+            acceptRetries += 1;
+            Thread::Sleep(kAcceptRetryWaitMs); // TODO: We could increase this with each retry
+            continue;
         }
+
+        if (acceptRetries > 0) {
+            LOG_TRACE(kNetwork, "-SocketTcpSession::Start() - Accept recovered after %u retries", acceptRetries);
+        }
+        acceptRetries = 0;
+
         try {
             LOG_TRACE(kNetwork, "-SocketTcpSession::Start() Run session\n");
             Run();                              // execute specific session behaviour
