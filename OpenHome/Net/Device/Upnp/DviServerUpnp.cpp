@@ -658,6 +658,10 @@ void DviSessionUpnp::Run()
         catch (HttpError&) {
             Error(HttpStatus::kBadRequest);
         }
+        catch (Exception&) {
+            Error(HttpStatus::kInternalServerError);
+        }
+
         if (iReaderRequest->MethodNotAllowed()) {
             Error(HttpStatus::kMethodNotAllowed);
         }
